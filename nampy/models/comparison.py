@@ -5,7 +5,7 @@ from __future__ import annotations
 import copy
 import warnings
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field, replace
+from dataclasses import asdict, dataclass, field, replace
 from time import perf_counter
 from types import MappingProxyType
 from typing import Any, cast
@@ -18,6 +18,8 @@ from ..diagnostics.distribution import (
     centile_calibration,
     centile_probabilities,
 )
+from ..diagnostics.paired import paired_score_difference
+from ..diagnostics.scores import _score_options, proper_scores
 from ..distributions.prediction import DistributionPrediction
 
 
@@ -82,6 +84,12 @@ class DistributionComparisonRow:
     calibration_error: str | None = None
     log_prob: np.ndarray | None = field(default=None, repr=False, compare=False)
     estimator: Any = field(default=None, repr=False, compare=False)
+    scores: Mapping[str, np.ndarray] = field(
+        default_factory=dict, repr=False, compare=False
+    )
+    score_errors: Mapping[str, str] = field(
+        default_factory=dict, repr=False, compare=False
+    )
 
 
 @dataclass(frozen=True)
@@ -99,6 +107,107 @@ class DistributionComparison:
 
     results: tuple[DistributionComparisonRow, ...]
     response_units: str | None = None
+    validation_weight: np.ndarray | None = field(
+        default=None, repr=False, compare=False
+    )
+    requested_scores: tuple[str, ...] = ()
+    tau: float = 0.5
+    alpha: float = 0.1
+
+    def score_differences(
+        self,
+        reference,
+        score="log",
+        *,
+        level=0.95,
+        method="iid",
+        block_length=None,
+        groups=None,
+        n_resamples=2000,
+        random_state=None,
+    ):
+        """Compare each candidate's loss with a named reference on the holdout.
+
+        Parameters
+        ----------
+        reference : str
+            Name of a successfully scored candidate.
+        score : {'log', 'crps', 'quantile', 'interval'}
+            Negative log probability is always retained. Request other scores
+            when fitting the comparison.
+        level : float
+            Confidence level for each pair.
+        method : {'iid', 'block', 'group'}
+            Independent-row normal interval or a bootstrap percentile interval.
+        block_length : int, optional
+            Number of successive positive-weight rows in a moving block.
+        groups : array-like, optional
+            Group labels in the original validation order.
+        n_resamples : int
+            Number of bootstrap replicates.
+        random_state : int or numpy.random.Generator, optional
+            Bootstrap seed or generator.
+
+        Returns
+        -------
+        pandas.DataFrame
+            One row per candidate in input order. A negative mean favors the
+            candidate. Unavailable pairs carry a reason and empty statistics.
+            Intervals are pointwise and conditional on the fitted models.
+        """
+        import pandas as pd
+
+        if score != "log" and score not in self.requested_scores:
+            raise ValueError(
+                f"Score {score!r} was not requested in compare_distributions."
+            )
+        baseline = next((row for row in self.results if row.name == reference), None)
+        if baseline is None:
+            raise ValueError(f"Unknown reference candidate: {reference!r}.")
+
+        def losses(row):
+            if score == "log" and row.status in {"ok", "incompatible_measure"}:
+                return -row.log_prob
+            if score in row.score_errors:
+                raise ValueError(row.score_errors[score])
+            if score in row.scores:
+                return row.scores[score]
+            raise ValueError(row.failure_reason or row.status)
+
+        reference_loss = losses(baseline)
+        options = {
+            "weights": self.validation_weight,
+            "level": level,
+            "method": method,
+            "block_length": block_length,
+            "groups": groups,
+            "n_resamples": n_resamples,
+            "random_state": random_state,
+        }
+        # Validate the reference and the shared resampling design once.
+        self_difference = paired_score_difference(
+            reference_loss, reference_loss, **options
+        )
+        records = []
+        for row in self.results:
+            record = {"candidate": row.name, "reference": reference, "score": score}
+            try:
+                if (
+                    score == "log"
+                    and row.status == "incompatible_measure"
+                    and row.measure != baseline.measure
+                ):
+                    raise ValueError("Incompatible reference measures for log scores.")
+                result = (
+                    self_difference
+                    if row is baseline
+                    else paired_score_difference(losses(row), reference_loss, **options)
+                )
+                record.update(asdict(result), reason=None)
+            except ValueError as error:
+                record["reason"] = str(error)
+            records.append(record)
+        return pd.DataFrame.from_records(records)
 
     @property
     def ranking(self) -> tuple[str, ...]:
@@ -183,6 +292,20 @@ def _measure(distribution):
     return (spec.response_kind, ())
 
 
+def _response_scale_scores(distribution, observed, requested, tau, alpha):
+    values, errors = {}, {}
+    for rule in requested:
+        if rule == "log":
+            continue  # Reuse the log probabilities from the existing ranking.
+        try:
+            values.update(
+                proper_scores(distribution, observed, scores=rule, tau=tau, alpha=alpha)
+            )
+        except Exception as error:
+            errors[rule] = f"{type(error).__name__}: {error}"
+    return values, errors
+
+
 def compare_distributions(
     candidates: Mapping[str, Any],
     X_train,
@@ -194,6 +317,9 @@ def compare_distributions(
     validation_weight=None,
     calibration_probs=(0.05, 0.5, 0.95),
     response_units: str | None = None,
+    scores=None,
+    tau=0.5,
+    alpha=0.1,
 ) -> DistributionComparison:
     """Fit explicit candidates and compare normalized held-out log probabilities.
 
@@ -216,8 +342,16 @@ def compare_distributions(
     Response units and normalization are the probability law's contract; custom
     laws must retain any response-transform Jacobian. No cross-backend EDF/AIC
     or convergence equivalence is claimed. Execution is sequential.
+
+    Set scores to a name or sequence drawn from log, crps, quantile and
+    interval to retain additional read-only row scores. The quantile uses
+    probability tau and the central interval uses miscoverage alpha. A failure
+    of an optional score is recorded in the candidate's score_errors. Use
+    score_differences to compare against a named reference with uncertainty.
     """
     from sklearn.base import clone
+
+    requested = _score_options(scores, tau, alpha) if scores is not None else ()
 
     if not isinstance(candidates, Mapping) or not candidates:
         raise ValueError("candidates must be a nonempty named mapping.")
@@ -240,6 +374,7 @@ def compare_distributions(
     training_weights = _weights(sample_weight, len(train_y), "sample_weight")
     weights = _weights(validation_weight, len(valid_y), "validation_weight")
     active = weights > 0
+    observed = np.where(active, valid_y, np.nan)
     normalized = weights[active] / weights.sum()
     n_active, weight_sum = int(active.sum()), float(weights.sum())
     effective_n = float(1 / np.sum(normalized**2))
@@ -254,6 +389,7 @@ def compare_distributions(
     }
     rows = []
     for name, config in configs.items():
+        row_scores, score_errors = {}, {}
         model = None
         fit_status = DistributionFitStatus(
             "unknown", "unknown", "Fit has not completed."
@@ -323,6 +459,12 @@ def compare_distributions(
                         raise ValueError(
                             "Prediction rows do not match the full validation split; omission/reordering is unsupported."
                         )
+                    # The response-scale scores do not require a log density
+                    # or a known dominating measure.
+                    if requested:
+                        row_scores, score_errors = _response_scale_scores(
+                            distribution, observed, requested, tau, alpha
+                        )
                     measure = _measure(distribution)
                     stage = "score"
                     log_prob = np.array(
@@ -337,12 +479,15 @@ def compare_distributions(
                         )
                     score = -np.inf if n_zero else float(np.sum(normalized * selected))
                     status = "ok"
+                    if "log" in requested:
+                        row_scores["log"] = np.where(active, -log_prob, np.nan)
+                        row_scores["log"].setflags(write=False)
                     if probabilities is not None:
                         if {"cdf", "quantile"} <= distribution.spec.operations:
                             try:
                                 calibration = centile_calibration(
                                     distribution,
-                                    np.where(active, valid_y, np.nan),
+                                    observed,
                                     probs=probabilities,
                                 )
                             except Exception as error:
@@ -389,6 +534,8 @@ def compare_distributions(
                 calibration_error=calibration_error,
                 log_prob=log_prob,
                 estimator=model,
+                scores=row_scores,
+                score_errors=score_errors,
             )
         )
     measures = {row.measure for row in rows if row.eligible}
@@ -415,4 +562,7 @@ def compare_distributions(
             rank = position
         previous = rows[index].mean_log_prob
         rows[index] = replace(rows[index], rank=rank)
-    return DistributionComparison(tuple(rows), response_units)
+    weights.setflags(write=False)
+    return DistributionComparison(
+        tuple(rows), response_units, weights, requested, tau, alpha
+    )
