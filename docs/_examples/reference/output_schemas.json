@@ -841,6 +841,48 @@
       "(5,)"
     ]
   ],
+  "api/generated/nampy.diagnostics.PairedScoreDifference": [
+    [
+      "result",
+      "nampy.diagnostics.paired.PairedScoreDifference",
+      "scalar record"
+    ],
+    [
+      "result.mean",
+      "builtins.float",
+      "()"
+    ],
+    [
+      "result.standard_error",
+      "builtins.float",
+      "()"
+    ],
+    [
+      "result.lower",
+      "builtins.float",
+      "()"
+    ],
+    [
+      "result.upper",
+      "builtins.float",
+      "()"
+    ],
+    [
+      "result.level",
+      "builtins.float",
+      "()"
+    ],
+    [
+      "result.method",
+      "builtins.str",
+      "()"
+    ],
+    [
+      "result.n_rows",
+      "builtins.int",
+      "()"
+    ]
+  ],
   "api/generated/nampy.diagnostics.center_additive_prediction": [
     [
       "result",
@@ -1022,6 +1064,48 @@
       "result['importance']",
       "float64",
       "(6,)"
+    ]
+  ],
+  "api/generated/nampy.diagnostics.paired_score_difference": [
+    [
+      "result",
+      "nampy.diagnostics.paired.PairedScoreDifference",
+      "scalar record"
+    ],
+    [
+      "result.mean",
+      "builtins.float",
+      "()"
+    ],
+    [
+      "result.standard_error",
+      "builtins.float",
+      "()"
+    ],
+    [
+      "result.lower",
+      "builtins.float",
+      "()"
+    ],
+    [
+      "result.upper",
+      "builtins.float",
+      "()"
+    ],
+    [
+      "result.level",
+      "builtins.float",
+      "()"
+    ],
+    [
+      "result.method",
+      "builtins.str",
+      "()"
+    ],
+    [
+      "result.n_rows",
+      "builtins.int",
+      "()"
     ]
   ],
   "api/generated/nampy.diagnostics.prepare_centiles": [
@@ -1308,6 +1392,23 @@
       "result.bin_edges",
       "numpy.ndarray[float64]",
       "(5,)"
+    ]
+  ],
+  "api/generated/nampy.diagnostics.proper_scores": [
+    [
+      "result",
+      "dict",
+      "2 named fields"
+    ],
+    [
+      "result['log']",
+      "numpy.ndarray[float64]",
+      "(24,)"
+    ],
+    [
+      "result['crps']",
+      "numpy.ndarray[float64]",
+      "(24,)"
     ]
   ],
   "api/generated/nampy.diagnostics.quantile_residuals": [

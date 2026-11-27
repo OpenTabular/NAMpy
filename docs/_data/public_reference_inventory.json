@@ -4384,7 +4384,7 @@
     "kind": "extension",
     "symbol": "DistributionComparison",
     "public_import": "nampy.models.DistributionComparison",
-    "signature": "(results: 'tuple[DistributionComparisonRow, ...]', response_units: 'str | None' = None) -> None",
+    "signature": "(results: 'tuple[DistributionComparisonRow, ...]', response_units: 'str | None' = None, validation_weight: 'np.ndarray | None' = None, requested_scores: 'tuple[str, ...]' = (), tau: 'float' = 0.5, alpha: 'float' = 0.1) -> None",
     "parameters": [
       {
         "name": "results",
@@ -4393,6 +4393,22 @@
       {
         "name": "response_units",
         "default": "None"
+      },
+      {
+        "name": "validation_weight",
+        "default": "None"
+      },
+      {
+        "name": "requested_scores",
+        "default": "()"
+      },
+      {
+        "name": "tau",
+        "default": "0.5"
+      },
+      {
+        "name": "alpha",
+        "default": "0.1"
       }
     ],
     "page": "user_guide/distributional_comparison",
@@ -4408,7 +4424,7 @@
     "kind": "extension",
     "symbol": "DistributionComparisonRow",
     "public_import": "nampy.models.DistributionComparisonRow",
-    "signature": "(name: 'str', fit_status: 'DistributionFitStatus', status: 'str', eligible: 'bool', rank: 'int | None', mean_log_prob: 'float | None', n_validation: 'int', n_scored: 'int', n_zero_probability: 'int', validation_weight_sum: 'float', effective_n: 'float', fit_seconds: 'float', evaluation_seconds: 'float', warnings: 'tuple[str, ...]' = (), failure_stage: 'str | None' = None, failure_reason: 'str | None' = None, measure: 'tuple[str, tuple[float, ...]] | None' = None, calibration: 'CentileCalibration | None' = None, calibration_error: 'str | None' = None, log_prob: 'np.ndarray | None' = None, estimator: 'Any' = None) -> None",
+    "signature": "(name: 'str', fit_status: 'DistributionFitStatus', status: 'str', eligible: 'bool', rank: 'int | None', mean_log_prob: 'float | None', n_validation: 'int', n_scored: 'int', n_zero_probability: 'int', validation_weight_sum: 'float', effective_n: 'float', fit_seconds: 'float', evaluation_seconds: 'float', warnings: 'tuple[str, ...]' = (), failure_stage: 'str | None' = None, failure_reason: 'str | None' = None, measure: 'tuple[str, tuple[float, ...]] | None' = None, calibration: 'CentileCalibration | None' = None, calibration_error: 'str | None' = None, log_prob: 'np.ndarray | None' = None, estimator: 'Any' = None, scores: 'Mapping[str, np.ndarray]' = <factory>, score_errors: 'Mapping[str, str]' = <factory>) -> None",
     "parameters": [
       {
         "name": "name",
@@ -4493,6 +4509,14 @@
       {
         "name": "estimator",
         "default": "None"
+      },
+      {
+        "name": "scores",
+        "default": "<factory>"
+      },
+      {
+        "name": "score_errors",
+        "default": "<factory>"
       }
     ],
     "page": "user_guide/distributional_comparison",
@@ -4708,7 +4732,7 @@
     "kind": "extension",
     "symbol": "compare_distributions",
     "public_import": "nampy.models.compare_distributions",
-    "signature": "(candidates: 'Mapping[str, Any]', X_train, y_train, X_valid, y_valid, *, sample_weight=None, validation_weight=None, calibration_probs=(0.05, 0.5, 0.95), response_units: 'str | None' = None) -> 'DistributionComparison'",
+    "signature": "(candidates: 'Mapping[str, Any]', X_train, y_train, X_valid, y_valid, *, sample_weight=None, validation_weight=None, calibration_probs=(0.05, 0.5, 0.95), response_units: 'str | None' = None, scores=None, tau=0.5, alpha=0.1) -> 'DistributionComparison'",
     "parameters": [
       {
         "name": "candidates",
@@ -4745,6 +4769,18 @@
       {
         "name": "response_units",
         "default": "None"
+      },
+      {
+        "name": "scores",
+        "default": "None"
+      },
+      {
+        "name": "tau",
+        "default": "0.5"
+      },
+      {
+        "name": "alpha",
+        "default": "0.1"
       }
     ],
     "page": "user_guide/distributional_comparison",
@@ -7938,6 +7974,50 @@
   },
   {
     "kind": "shared",
+    "symbol": "PairedScoreDifference",
+    "public_import": "nampy.diagnostics.PairedScoreDifference",
+    "signature": "(mean: 'float', standard_error: 'float', lower: 'float', upper: 'float', level: 'float', method: 'str', n_rows: 'int') -> None",
+    "parameters": [
+      {
+        "name": "mean",
+        "default": "required"
+      },
+      {
+        "name": "standard_error",
+        "default": "required"
+      },
+      {
+        "name": "lower",
+        "default": "required"
+      },
+      {
+        "name": "upper",
+        "default": "required"
+      },
+      {
+        "name": "level",
+        "default": "required"
+      },
+      {
+        "name": "method",
+        "default": "required"
+      },
+      {
+        "name": "n_rows",
+        "default": "required"
+      }
+    ],
+    "page": "api/generated/nampy.diagnostics.PairedScoreDifference",
+    "example": "api/generated/nampy.diagnostics.PairedScoreDifference",
+    "input_contract": "api/generated/nampy.diagnostics.PairedScoreDifference",
+    "return_schema": "_examples/reference/output_schemas.json#api/generated/nampy.diagnostics.PairedScoreDifference",
+    "restrictions": "api/generated/nampy.diagnostics.PairedScoreDifference",
+    "tests": [
+      "tests/docs/test_feature_reference.py"
+    ]
+  },
+  {
+    "kind": "shared",
     "symbol": "ParsedFormulaComponent",
     "public_import": "nampy.gam.formula.parse.ParsedFormulaComponent",
     "signature": "(response_name: 'str | None', intercept: 'bool', terms: 'list[Any]', offset_names: 'tuple[str, ...]' = (), raw_formula: 'str' = '', pf: 'str' = '', pfok: 'int' = 1, fake_formula: 'str' = '', fake_names: 'tuple[str, ...]' = (), pred_names: 'tuple[str, ...]' = (), pred_formula: 'str' = '~ 1', lpi: 'tuple[int, ...]' = (), is_base_formula: 'bool' = True) -> None",
@@ -8434,6 +8514,58 @@
   },
   {
     "kind": "shared",
+    "symbol": "paired_score_difference",
+    "public_import": "nampy.diagnostics.paired_score_difference",
+    "signature": "(candidate, reference, *, weights=None, level=0.95, method='iid', block_length=None, groups=None, n_resamples=2000, random_state=None) -> 'PairedScoreDifference'",
+    "parameters": [
+      {
+        "name": "candidate",
+        "default": "required"
+      },
+      {
+        "name": "reference",
+        "default": "required"
+      },
+      {
+        "name": "weights",
+        "default": "None"
+      },
+      {
+        "name": "level",
+        "default": "0.95"
+      },
+      {
+        "name": "method",
+        "default": "'iid'"
+      },
+      {
+        "name": "block_length",
+        "default": "None"
+      },
+      {
+        "name": "groups",
+        "default": "None"
+      },
+      {
+        "name": "n_resamples",
+        "default": "2000"
+      },
+      {
+        "name": "random_state",
+        "default": "None"
+      }
+    ],
+    "page": "api/generated/nampy.diagnostics.paired_score_difference",
+    "example": "api/generated/nampy.diagnostics.paired_score_difference",
+    "input_contract": "api/generated/nampy.diagnostics.paired_score_difference",
+    "return_schema": "_examples/reference/output_schemas.json#api/generated/nampy.diagnostics.paired_score_difference",
+    "restrictions": "api/generated/nampy.diagnostics.paired_score_difference",
+    "tests": [
+      "tests/docs/test_feature_reference.py"
+    ]
+  },
+  {
+    "kind": "shared",
     "symbol": "parse_gam_formula",
     "public_import": "nampy.gam.formula.parse.parse_gam_formula",
     "signature": "(formula) -> 'ParsedGAMFormula'",
@@ -8800,6 +8932,42 @@
     "input_contract": "api/generated/nampy.plotting.prepared_from_interactions",
     "return_schema": "_examples/reference/output_schemas.json#api/generated/nampy.plotting.prepared_from_interactions",
     "restrictions": "api/generated/nampy.plotting.prepared_from_interactions",
+    "tests": [
+      "tests/docs/test_feature_reference.py"
+    ]
+  },
+  {
+    "kind": "shared",
+    "symbol": "proper_scores",
+    "public_import": "nampy.diagnostics.proper_scores",
+    "signature": "(distribution, y, *, scores=('log', 'crps', 'quantile', 'interval'), tau=0.5, alpha=0.1)",
+    "parameters": [
+      {
+        "name": "distribution",
+        "default": "required"
+      },
+      {
+        "name": "y",
+        "default": "required"
+      },
+      {
+        "name": "scores",
+        "default": "('log', 'crps', 'quantile', 'interval')"
+      },
+      {
+        "name": "tau",
+        "default": "0.5"
+      },
+      {
+        "name": "alpha",
+        "default": "0.1"
+      }
+    ],
+    "page": "api/generated/nampy.diagnostics.proper_scores",
+    "example": "api/generated/nampy.diagnostics.proper_scores",
+    "input_contract": "api/generated/nampy.diagnostics.proper_scores",
+    "return_schema": "_examples/reference/output_schemas.json#api/generated/nampy.diagnostics.proper_scores",
+    "restrictions": "api/generated/nampy.diagnostics.proper_scores",
     "tests": [
       "tests/docs/test_feature_reference.py"
     ]

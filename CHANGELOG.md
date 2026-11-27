@@ -2,6 +2,9 @@
 
 ## 0.3.0 (unreleased)
 
+- Add row-wise proper scores for predictive distributions and paired held-out
+  score differences with independent-row, moving-block or group intervals.
+
 - Use one complete installation, `pip install nampy`, for statistical and
   neural models. Remove the `gam`, `neural`, `all`, and `igann-sparse` extras.
 - Add a first-class `GAMLSS` estimator with named multi-parameter formulas,

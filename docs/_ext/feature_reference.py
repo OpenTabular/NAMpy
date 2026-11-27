@@ -1313,7 +1313,8 @@ def reference_targets():
     }
     targets["GAM"] = "statistical_reference/GAM"
     targets.update(dict.fromkeys(
-        ("DistributionCandidate", "DistributionComparison", "DistributionComparisonRow", "compare_distributions"),
+        ("DistributionCandidate", "DistributionComparison", "DistributionComparisonRow", "compare_distributions",
+         "score_differences", "DistributionComparison.score_differences"),
         "user_guide/distributional_comparison",
     ))
     targets.update(

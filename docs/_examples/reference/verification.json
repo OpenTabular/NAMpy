@@ -65,6 +65,12 @@
     "sha256": "911e85c3c6a1c6ae956ee0285f89675d45d0a4d2c3b322c0406c1fe088aed79b",
     "status": "passed"
   },
+  "api/generated/nampy.diagnostics.PairedScoreDifference": {
+    "implementation_sha256": "62354d2123443b5d4f9a729c1c45dbf98fd9d8f18df0eee92cab4a01d44440f7",
+    "preview_version": 2,
+    "sha256": "b7b4002073607b3ec63a18ccfd5839cb21b8d335d96d64bccbef41c3d984cbf2",
+    "status": "passed"
+  },
   "api/generated/nampy.diagnostics.center_additive_prediction": {
     "implementation_sha256": "1848dc11f130321f2cbbe54c16e2461e0638734c745d4ed9de61a9cf20301382",
     "preview_version": 2,
@@ -89,6 +95,12 @@
     "sha256": "033fc32ac4813132ebbf734ae6bf044851eea8a50140e6c083992908560d5ff8",
     "status": "passed"
   },
+  "api/generated/nampy.diagnostics.paired_score_difference": {
+    "implementation_sha256": "62354d2123443b5d4f9a729c1c45dbf98fd9d8f18df0eee92cab4a01d44440f7",
+    "preview_version": 2,
+    "sha256": "29ab54b369f030481426ef17f08f6bcc26a605cfe7ebcc9d0d215d8e7b8d8991",
+    "status": "passed"
+  },
   "api/generated/nampy.diagnostics.prepare_centiles": {
     "implementation_sha256": "1848dc11f130321f2cbbe54c16e2461e0638734c745d4ed9de61a9cf20301382",
     "preview_version": 2,
@@ -105,6 +117,12 @@
     "implementation_sha256": "1848dc11f130321f2cbbe54c16e2461e0638734c745d4ed9de61a9cf20301382",
     "preview_version": 2,
     "sha256": "c0e15ce0130907774e9cefd0ada814b9f1a716dcd6d590894ab5cd60c5550542",
+    "status": "passed"
+  },
+  "api/generated/nampy.diagnostics.proper_scores": {
+    "implementation_sha256": "62354d2123443b5d4f9a729c1c45dbf98fd9d8f18df0eee92cab4a01d44440f7",
+    "preview_version": 2,
+    "sha256": "9ccf69682379bdbaca6e15f7baf2d1ef4f077104661396a9498a99a7da336fcb",
     "status": "passed"
   },
   "api/generated/nampy.diagnostics.quantile_residuals": {

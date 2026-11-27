@@ -118,9 +118,9 @@ these automatically. If successful candidates have incompatible measures, all
 of those candidates remain unranked; their raw scores stay available for
 inspection. No arbitrary first candidate defines the ranking cohort.
 
-A normalized zero probability gives log score ``-inf`` and ranks last, with its
+A normalized zero probability gives log probability ``-inf`` and ranks last, with its
 count reported. It is distinct from a failed fit. NaN and positive-infinite log
-scores are ineligible. Exact score ties share their minimum rank and preserve
+probabilities are ineligible. Exact score ties share their minimum rank and preserve
 candidate order. The result never chooses a tie winner or automatically refits.
 
 Calibration and remaining limits
@@ -136,9 +136,69 @@ skip calibration. Rowwise log probabilities are retained as read-only snapshots.
 
 Statistical EDF/AIC and neural training/regularization quantities are not pooled
 into a common criterion. Vector responses, censoring records, transformed-response
-measure conversion, parallel execution and validation uncertainty intervals remain
+measure conversion and parallel execution remain
 unsupported. No parity with GAMLSS RS/backfitting family searches is claimed;
 ``fitDistPred`` is a semantic reference for explicit held-out likelihood scoring.
+
+Paired differences on held-out rows
+-----------------------------------
+
+Suppose two models predict the same patients' outcomes. To compare the
+forecasts on the response scale, request CRPS and subtract their losses
+**within each patient** before estimating uncertainty.
+
+.. code-block:: python
+
+   result = compare_distributions(
+       candidates, X_train, y_train, X_valid, y_valid,
+       scores=("crps", "quantile", "interval"), tau=0.9, alpha=0.1,
+   )
+   table = result.score_differences(reference="lognormal", score="crps")
+   print(table[["candidate", "mean", "lower", "upper", "reason"]])
+
+A negative mean favors the candidate. An interval spanning zero leaves the
+direction uncertain at that confidence level. Each interval describes variation
+over validation rows conditional on both fits. Selecting the best of many
+candidates on these data requires separate evaluation.
+
+The log loss is the negative of the retained log probability and requires the
+same reference measure for the pair. CRPS compares the full predictive CDF,
+quantile loss evaluates the specified quantile, and interval loss evaluates
+the central prediction interval with coverage ``1 - alpha``. These three losses
+use response units and allow comparisons between a count law, a continuous law
+and a law with atoms on the same outcome scale. Access the read-only arrays
+through ``row.scores``, or call ``nampy.diagnostics.proper_scores`` directly on a
+``DistributionPrediction``. In the comparison's optional arrays, zero-weight rows
+are marked NaN. The log loss is positive infinity at a zero probability
+and negative infinity at a density pole. A NaN from evaluation on an
+observed row with valid parameters raises an error naming the score and
+the number of affected rows. Optional scoring failures in a comparison
+appear in ``row.score_errors``.
+
+CRPS integrates the squared difference between the forecast CDF and the
+observed step function. Student-t tails give infinite CRPS at or below half a
+degree of freedom. Between half and one degree of freedom the integral is
+finite, but the numerical method lacks a tail bound and reports the affected
+row count. At one degree of freedom (Cauchy) the CDF integral has a closed
+form. Normal, Gamma and their fixed-atom mixtures also use analytic scores.
+The fallback checks the accuracy of numerical scores. Supplied count laws
+have a budget of 100,000 CDF steps per row. Exceeding it makes the requested
+CRPS vector unavailable.
+
+By default the table uses a normal interval with the weighted paired standard
+error. For serial observations, use ``method="block"`` with a ``block_length``
+and validation rows in time order. For independent clusters of dependent rows,
+use ``method="group"`` with a label per row in ``groups``. Pass ``random_state=7``
+for reproducibility. Each bootstrap replicate resamples groups or contiguous
+blocks, then renormalizes the selected weights. The interval uses bootstrap
+percentiles. Its reliability depends on the number of independent groups or
+blocks and the chosen block length. Zero-weight rows are removed before
+inference. A missing or infinite loss on a positive-weight row makes a pair
+unavailable. The reason identifies the affected side and row count. An
+unusable reference raises an error because every pair needs it.
+
+Run ``python examples/example_paired_scores.py`` for a seeded GAMLSS and neural
+LSS comparison that prints the paired CRPS differences.
 
 Runnable held-out comparison
 ----------------------------

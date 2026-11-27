@@ -21,6 +21,7 @@ SYMBOLS = {
         "center_additive_prediction", "explain_additive_prediction", "term_importance_table",
         "DistributionalEffects", "combine_distributional_effects", "prepare_distributional_effects",
         "quantile_residuals", "prepare_worm_plot", "prepare_centiles", "centile_calibration",
+        "proper_scores", "paired_score_difference", "PairedScoreDifference",
     ],
     "nampy.plotting": [
         "add_density_shading",
@@ -223,6 +224,9 @@ distribution = DistributionPrediction(
 y = 0.4 + np.sin(3 * x) + 0.05 * np.cos(np.arange(n))
 """
 DIAGNOSTIC_EXAMPLES = {
+    "proper_scores": "from nampy.diagnostics import proper_scores\n\nresult = proper_scores(distribution, y, scores=('log', 'crps'))\nprint(result['crps'].mean())\n",
+    "paired_score_difference": "from nampy.diagnostics import paired_score_difference\n\nresult = paired_score_difference([1.0, 1.4, 0.9], [1.1, 1.7, 1.0])\nprint(result.mean, result.lower, result.upper)\n",
+    "PairedScoreDifference": "from nampy.diagnostics import paired_score_difference\n\nresult = paired_score_difference([1.0, 1.4, 0.9], [1.1, 1.7, 1.0])\nprint(result.standard_error)\n",
     "quantile_residuals": "from nampy.diagnostics import quantile_residuals\n\nresult = quantile_residuals(distribution, y, random_state=7)\nprint(type(result).__name__)\n",
     "prepare_worm_plot": "from nampy.diagnostics import prepare_worm_plot, quantile_residuals\n\nresiduals = quantile_residuals(distribution, y, random_state=7)\nresult = prepare_worm_plot(residuals, x=x, n_bins=4)\nprint(type(result).__name__)\n",
     "prepare_centiles": "from nampy.diagnostics import prepare_centiles\n\nresult = prepare_centiles(distribution, x, probs=(0.05, 0.5, 0.95))\nprint(result.quantiles.shape)\n",
@@ -238,6 +242,14 @@ _PROBS = "array-like, shape (n_probs,)"
 _WORM_DATA = "WormPlotData"
 _CENTILE_DATA = "CentileCurves"
 DIAGNOSTIC_PARAMETER_TYPES = {
+    "proper_scores": {"distribution": "DistributionPrediction", "y": _RESPONSE,
+                      "scores": "str | iterable of str", "tau": "float", "alpha": "float"},
+    "paired_score_difference": {"candidate": _RESPONSE, "reference": _RESPONSE,
+                                "weights": _RESPONSE + " | None", "level": "float", "method": "str",
+                                "block_length": "int | None", "groups": _RESPONSE + " | None",
+                                "n_resamples": "int", "random_state": "int | numpy.random.Generator | None"},
+    "PairedScoreDifference": {"mean": "float", "standard_error": "float", "lower": "float",
+                              "upper": "float", "level": "float", "method": "str", "n_rows": "int"},
     "quantile_residuals": {
         "distribution": "DistributionPrediction",
         "y": _RESPONSE,
@@ -428,6 +440,8 @@ assert result is None
     if name == "prepared_from_interactions":
         return (CONTRACT_SETUP
                 + "from nampy.plotting import prepared_from_interactions\nX['z'] = np.cos(np.arange(n))\nterms = {'x:z': (X.x * X.z).to_numpy()}\nresult = prepared_from_interactions(X, terms, num_bins=4)\nprint(type(result).__name__)\n")
+    if name in {"paired_score_difference", "PairedScoreDifference"}:
+        return DIAGNOSTIC_EXAMPLES[name]
     if name in DIAGNOSTIC_EXAMPLES:
         return DIAG_SETUP + DIAGNOSTIC_EXAMPLES[name]
     if name in {"prepared_from_contributions", "render_term_plots"}:
@@ -456,6 +470,10 @@ assert result is None
 
 
 def return_description(module, name):
+    if name == "proper_scores":
+        return "``dict[str, numpy.ndarray]`` indexed by score name. Each read-only array has one loss per observation, with smaller values favoring the forecast."
+    if name in {"paired_score_difference", "PairedScoreDifference"}:
+        return "``PairedScoreDifference`` with the weighted mean loss difference, standard error and pointwise confidence interval on aligned validation rows."
     if name in {"CapabilityStatus", "DistributionFitStatus"}:
         return f"``{name}`` immutable record. Support and fit eligibility are separate: a supported prediction operation does not imply convergence or calibrated uncertainty."
     if name in {"FisherDiagnostics", "FisherInformationResult", "FisherGroupSummary", "FisherSnapshot"}:

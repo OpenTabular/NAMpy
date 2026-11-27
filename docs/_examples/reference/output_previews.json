@@ -152,6 +152,20 @@
       "diagonal"
     ]
   },
+  "api/generated/nampy.diagnostics.PairedScoreDifference": {
+    "fields": {
+      "lower": -0.29733093230267027,
+      "mean": -0.16666666666666669,
+      "standard_error": 0.06666666666666667,
+      "upper": -0.03600240103066307
+    },
+    "kind": "PairedScoreDifference",
+    "omitted_fields": [
+      "level",
+      "method",
+      "n_rows"
+    ]
+  },
   "api/generated/nampy.diagnostics.center_additive_prediction": {
     "fields": {
       "backend": "gam"
@@ -218,6 +232,20 @@
       ]
     ]
   },
+  "api/generated/nampy.diagnostics.paired_score_difference": {
+    "fields": {
+      "lower": -0.29733093230267027,
+      "mean": -0.16666666666666669,
+      "standard_error": 0.06666666666666667,
+      "upper": -0.03600240103066307
+    },
+    "kind": "PairedScoreDifference",
+    "omitted_fields": [
+      "level",
+      "method",
+      "n_rows"
+    ]
+  },
   "api/generated/nampy.diagnostics.prepare_centiles": {
     "fields": {
       "n_excluded_x": 0,
@@ -252,6 +280,42 @@
       "panels",
       "bin_edges"
     ]
+  },
+  "api/generated/nampy.diagnostics.proper_scores": {
+    "crps": {
+      "kind": "array",
+      "omitted_by_axis": [
+        18
+      ],
+      "shape": [
+        24
+      ],
+      "values": [
+        0.0517,
+        0.04819,
+        0.0476,
+        0.0516,
+        0.04886,
+        0.04714
+      ]
+    },
+    "log": {
+      "kind": "array",
+      "omitted_by_axis": [
+        18
+      ],
+      "shape": [
+        24
+      ],
+      "values": [
+        -0.65925,
+        -0.68138,
+        -0.68509,
+        -0.65987,
+        -0.67715,
+        -0.68798
+      ]
+    }
   },
   "api/generated/nampy.diagnostics.quantile_residuals": {
     "fields": {},
