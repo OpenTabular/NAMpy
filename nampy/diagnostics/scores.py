@@ -4,15 +4,13 @@ from __future__ import annotations
 
 import numpy as np
 from scipy.integrate import cubature
-from scipy.special import beta, ndtr
+from scipy.special import beta, gammainc, ndtr, poch
 
 from ..distributions import (
     AtomMixtureLaw,
-    BCCGLaw,
-    BCPELaw,
-    BCTLaw,
     BetaBinomialLaw,
     DistributionPrediction,
+    GammaLaw,
     NegativeBinomialLaw,
     NormalLaw,
     StudentTLaw,
@@ -40,7 +38,7 @@ def _score_options(scores, tau, alpha):
 
 
 def _first_absolute_bound(row, y, lower, upper):
-    """Bound E|X-y| for the omitted tails, or return None for divergent E|X|."""
+    """Bound E|X-y| for the omitted tails when a finite bound is available."""
     if np.isfinite(lower) and np.isfinite(upper):
         return max(abs(lower - y), abs(upper - y))
     law = row.law
@@ -57,7 +55,7 @@ def _first_absolute_bound(row, y, lower, upper):
         base = _base_prediction(row)
         lo, hi = base.quantile([0, 1])[0]
         component = _first_absolute_bound(base, y, lo, hi)
-        return None if component is None else bound + continuous * component
+        return bound + continuous * component
     if isinstance(law, TruncatedLaw) and "mean" not in row.spec.operations:
         base = _base_prediction(row)
         lo, hi = base.quantile([0, 1])[0]
@@ -69,8 +67,6 @@ def _first_absolute_bound(row, y, lower, upper):
             np.array([[law.lower]]),
             np.array([[law.upper]]),
         ).item()
-        if bound is None:
-            return None
         with np.errstate(over="ignore", divide="ignore"):
             bound /= np.exp(log_mass)
         if not np.isfinite(bound):
@@ -78,23 +74,7 @@ def _first_absolute_bound(row, y, lower, upper):
         return bound
     mean = row.mean().item()
     if not np.isfinite(mean):
-        # These families explicitly report an undefined moment. Other laws
-        # may simply overflow (e.g. lognormal with a large log-scale).
-        if isinstance(law, StudentTLaw) and row.parameters["df"][0] <= 1:
-            return None
-        if isinstance(law, (BCCGLaw, BCTLaw, BCPELaw)):
-            nu = row.parameters["nu"][0]
-            if -1 <= nu < 0:
-                return None
-            if isinstance(law, BCTLaw) and (
-                nu == 0 or nu > 0 and 1 / nu >= row.parameters["tau"][0]
-            ):
-                return None
-            if isinstance(law, BCPELaw) and nu == 0:
-                tau = row.parameters["tau"][0]
-                if tau < 1 or tau == 1 and row.parameters["sigma"][0] >= np.sqrt(2):
-                    return None
-        raise ArithmeticError("CRPS requires a representable first moment.")
+        raise ArithmeticError("no finite first-moment bound for the omitted tails")
     if np.isfinite(lower):
         return mean - lower + abs(y - lower)
     if np.isfinite(upper):
@@ -184,10 +164,12 @@ def _discrete_pinball_integral(row, y, qlo):
 
 
 def _quantile_crps(row, y):
+    # Student-t tails decay as x**(-df). Their squared integral diverges
+    # precisely when 2*df <= 1, independently of the observation.
+    if type(row.law) is StudentTLaw and row.parameters["df"][0] <= 0.5:
+        return np.inf
     lower, qlo, qhi, upper = row.quantile([0, _TAIL, 1 - _TAIL, 1])[0]
     bound = _first_absolute_bound(row, y, lower, upper)
-    if bound is None:
-        return np.inf
     if lower == upper:
         return abs(lower - y)
     if not np.isfinite([qlo, qhi, bound]).all():
@@ -256,6 +238,122 @@ def _pinball(y, q, probability, complement):
         )
 
 
+def _cauchy_crps(loc, scale, y):
+    """Integrate the squared Cauchy CDF on the response scale."""
+    # The standard score at zero is 2 log(2)/pi. Its derivative at z is
+    # 2 F(z) - 1 = 2 atan(z)/pi, so the increment is proportional to
+    # z atan(z) - log(hypot(1,z)). Rescale before forming a large ratio.
+    from scipy.special import xlogy
+
+    with np.errstate(over="ignore", under="ignore"):
+        distance = np.abs(y - loc)
+        wide = np.isinf(distance)
+        distance = np.where(wide, np.abs(0.5 * y - 0.5 * loc), distance)
+        sd = np.where(wide, 0.5 * scale, scale)
+        unit = np.maximum(distance, sd)
+        x, s = distance / unit, sd / unit
+        value = (
+            (2 / np.pi)
+            * (
+                x * np.arctan2(x, s)
+                + s * (np.log(2.0) - np.log(np.hypot(s, x)))
+                + xlogy(s, s)
+            )
+            * unit
+        )
+        return np.where(wide, value * 2, value)
+
+
+def _score_potential(law, parameters, t):
+    """Potential with derivative 2F(t)-1 and its numerical error scale."""
+    if type(law) is StudentTLaw:
+        # Cauchy E|X-t| is infinite, but its CRPS is a finite potential with
+        # derivative 2F(t)-1. Only its differences enter mixture cross terms.
+        value = _cauchy_crps(parameters["loc"], parameters["scale"], t)
+        return value, value
+    if type(law) is GammaLaw:
+        shape, rate = parameters["shape"], parameters["rate"]
+        mean = shape / rate
+        if np.isscalar(t) and t <= 0:
+            return mean - t, mean - t
+        x = rate * np.maximum(t, 0)
+        # E[X 1(X <= t)] = mean * F_{shape+1,rate}(t).
+        deviation = t * (2 * gammainc(shape, x) - 1) - mean * (
+            2 * gammainc(shape + 1, x) - 1
+        )
+        return deviation, abs(t) + mean
+    sd = parameters["scale"]
+    delta = t - parameters["loc"]
+    z = delta / sd
+    deviation = delta * (2 * ndtr(z) - 1) + sd * np.sqrt(2 / np.pi) * np.exp(
+        -(z**2) / 2
+    )
+    return deviation, abs(delta) + sd
+
+
+def _closed_crps(law, parameters, y):
+    """Evaluate scalar closed forms and pairwise cross terms for fixed atoms."""
+    mixed = type(law) is AtomMixtureLaw
+    base = law.base if mixed else law
+    deviation, y_scale = _score_potential(base, parameters, y)
+    if type(base) is GammaLaw:
+        # Half E|X-X'| = 1 / (rate * B(1/2, shape)).
+        shape = parameters["shape"]
+        ratio = poch(shape, 0.5)
+        # Subtracting two large log-gammas degrades the ratio near 1e4.
+        # In this range Stirling's expansion has omitted O(shape**-4) terms.
+        large = shape > 1000
+        inv = 1 / shape[large]
+        ratio[large] = np.sqrt(shape[large]) * (
+            1 + inv * (-1 / 8 + inv * (1 / 128 + inv * (5 / 1024)))
+        )
+        half_pair = ratio / np.sqrt(np.pi) / parameters["rate"]
+    elif type(base) is NormalLaw:
+        half_pair = parameters["scale"] / np.sqrt(np.pi)
+    else:
+        half_pair = 0.0  # The Cauchy potential is already the base CRPS.
+    values = deviation - half_pair
+    scale = y_scale + half_pair
+    if mixed:
+        masses, continuous = law._weights(parameters)
+        # Expand the squared CDF residual of the mixture into component pairs.
+        # A base/atom cross integral is the integral of F from atom to y
+        # (atom < y) or of 1-F from y to atom. As the potential derivative
+        # is 2F-1, twice that integral is D(y)-D(atom)+|y-atom|.
+        # When y equals an atom the cross term vanishes exactly. This keeps
+        # the continuous^2 contribution even for an almost pure point mass.
+        values = np.where(continuous > 0, continuous * (continuous * values), 0)
+        scale = np.where(continuous > 0, continuous * (continuous * scale), 0)
+        for j, atom in enumerate(law.atoms):
+            p = masses[:, j]
+            distance = abs(y - atom)
+            values += np.where(p > 0, p * (p * distance), 0)
+            atom_deviation, atom_scale = _score_potential(base, parameters, atom)
+            cross = (deviation - atom_deviation) + distance
+            active = (continuous > 0) & (p > 0) & (atom != y)
+            values += np.where(active, continuous * (p * cross), 0)
+            # The error scale includes both operands of the cross-term subtraction.
+            scale += np.where(
+                active, continuous * (p * (y_scale + atom_scale + distance)), 0
+            )
+            for k in range(j):
+                # The point-point cross term is twice the overlap of the
+                # segments from y to each atom on the same side of y.
+                other = law.atoms[k]
+                overlap = np.maximum(np.maximum(other - y, y - atom), 0)
+                values += 2 * p * (masses[:, k] * overlap)
+    # Re-evaluate cancellation-prone rows through the independent quadrature.
+    # The allowance is absolute before comparing it with the size of the score.
+    bad = (
+        ~np.isfinite(values)
+        | ~np.isfinite(scale)
+        | (32 * np.finfo(float).eps * scale > 1e-10 * values)
+    )
+    if type(base) is StudentTLaw:
+        bad |= parameters["df"] != 1
+    return values, np.flatnonzero(bad)
+
+
 def _crps(distribution, y):
     if type(distribution.law) is NormalLaw:
         loc = distribution.parameters["loc"]
@@ -270,6 +368,11 @@ def _crps(distribution, y):
             spread = np.sqrt(2 / np.pi) * np.exp(-0.5 * z**2) - 1 / np.sqrt(np.pi)
             values = delta * tilt + sd * spread
             values[wide] = sd[wide] * (z[wide] * tilt[wide] + spread[wide])
+            if not np.isfinite(values).all():
+                count = np.count_nonzero(~np.isfinite(values))
+                raise ArithmeticError(
+                    f"Normal CRPS exceeds float precision on {count} row(s)."
+                )
             return values
     required = {"quantile", "cdf"}
     if distribution.spec.response_kind == "mixed":
@@ -288,14 +391,33 @@ def _crps(distribution, y):
         raise NotImplementedError(
             f"{distribution.spec.name} CRPS requires {sorted(missing)}."
         )
-    values = np.empty(len(y))
-    for i in range(len(y)):
+    law = distribution.law
+    base = law.base if type(law) is AtomMixtureLaw else law
+    if type(base) in (NormalLaw, GammaLaw) or (
+        type(base) is StudentTLaw and np.any(distribution.parameters["df"] == 1)
+    ):
+        with np.errstate(over="ignore", invalid="ignore", divide="ignore"):
+            values, pending = _closed_crps(law, distribution.parameters, y)
+    else:
+        values, pending = np.empty(len(y)), range(len(y))
+    errors = {}
+    for i in pending:
         row = DistributionPrediction(
             distribution.law,
             {k: v[i : i + 1] for k, v in distribution.parameters.items()},
             context={k: v[i : i + 1] for k, v in distribution.context.items()},
         )
-        values[i] = _count_crps(row, y[i]) if counts else _quantile_crps(row, y[i])
+        try:
+            values[i] = _count_crps(row, y[i]) if counts else _quantile_crps(row, y[i])
+        except ArithmeticError as error:
+            reason = str(error)
+            errors[reason] = errors.get(reason, 0) + 1
+    if errors:
+        count = sum(errors.values())
+        details = "; ".join(f"{reason} ({n})" for reason, n in errors.items())
+        raise ArithmeticError(
+            f"crps unavailable on {count} observed row(s): {details}."
+        )
     return values
 
 
@@ -318,8 +440,16 @@ def proper_scores(distribution, y, *, scores=_SCORES, tau=0.5, alpha=0.1):
     Returns
     -------
     dict of str to ndarray
-        Read-only score vectors. Smaller values favor the forecast. A nonfinite
-        score on an observed row gives positive infinity.
+        Read-only score vectors. Smaller values favor the forecast. Infinite
+        losses retain their signs, including minus infinity at a density pole.
+
+    Raises
+    ------
+    ValueError
+        If a score evaluates to NaN on observed rows with valid predictions.
+        The error identifies the score and the number of such rows.
+    ArithmeticError
+        If a numerical CRPS cannot be resolved with a valid tail bound.
 
     Notes
     -----
@@ -327,12 +457,15 @@ def proper_scores(distribution, y, *, scores=_SCORES, tau=0.5, alpha=0.1):
     by 1-tau and underprediction by tau. Interval score adds 2/alpha times
     the distance outside the central interval to its width.
 
-    CRPS uses the finite-first-absolute-moment domain of the energy formula.
-    A law reporting an undefined first moment (e.g., Student-t with df <= 1)
-    receives positive infinity. Normal CRPS uses its exact Gaussian expression.
-    Supplied count laws integrate CDF steps (up to 100,000). Other discrete
-    laws enumerate up to 10,000 quantile plateaus. For continuous and mixed
-    laws, CRPS integrates twice the pinball loss in probability space.
+    The defining integral for CRPS uses the squared difference between the
+    predictive CDF and the observation's step function. For Student-t laws it
+    diverges for df <= 1/2 (positive infinity). For 1/2 < df < 1 it is finite
+    but unavailable here because the numerical method needs a tail bound.
+    Normal, Gamma, Cauchy and fixed-atom mixtures of these bases have analytic
+    scores. Supplied count laws integrate at most 100,000 CDF steps. Exceeding
+    that budget on any row makes the requested CRPS vector unavailable. Other
+    discrete laws enumerate up to 10,000 quantile plateaus. The numerical
+    fallback integrates twice the pinball loss in probability space.
     Estimated quadrature error, a first-moment bound on omitted tails and a
     quantile rounding allowance must together be within 1e-8 relative to
     the score, otherwise an ArithmeticError is raised. Declared atoms provide
@@ -345,7 +478,9 @@ def proper_scores(distribution, y, *, scores=_SCORES, tau=0.5, alpha=0.1):
     Matheson and Winkler (1976), Scoring Rules for Continuous Probability
     Distributions. Gneiting and Raftery (2007), Strictly Proper Scoring Rules,
     Prediction, and Estimation. Jordan, Krüger and Lerch (2019), Evaluating
-    Probabilistic Forecasts with scoringRules.
+    Probabilistic Forecasts with scoringRules. Scheuerer and Möller (2015),
+    Probabilistic wind speed forecasting on a grid based on ensemble model
+    output statistics.
     """
     names = _score_options(scores, tau, alpha)
     y = _vector(y, distribution.n_rows, "y")
@@ -375,7 +510,10 @@ def proper_scores(distribution, y, *, scores=_SCORES, tau=0.5, alpha=0.1):
             distance = np.maximum(lo - y, 0) + np.maximum(y - hi, 0)
             value = (hi - lo) + 2 * distance / alpha
         aligned = np.full(valid.shape, np.nan)
-        aligned[valid] = np.where(np.isfinite(value), value, np.inf)
+        undefined = np.count_nonzero(np.isnan(value))
+        if undefined:
+            raise ValueError(f"{name} score is NaN on {undefined} observed row(s).")
+        aligned[valid] = value
         aligned.setflags(write=False)
         result[name] = aligned
     return result

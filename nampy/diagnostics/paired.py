@@ -89,6 +89,18 @@ def _bootstrap_means(differences, weights, method, block_length, labels, count, 
     return means
 
 
+def _require_finite_losses(**sides):
+    problems = []
+    for side, losses in sides.items():
+        count = np.count_nonzero(~np.isfinite(losses))
+        if count:
+            problems.append(
+                f"{side} loss is not finite on {count} positive-weight row(s)"
+            )
+    if problems:
+        raise ValueError("; ".join(problems) + ".")
+
+
 def paired_score_difference(
     candidate,
     reference,
@@ -172,12 +184,9 @@ def paired_score_difference(
     active = weights > 0
     weights = weights[active]
     n = len(weights)
+    _require_finite_losses(candidate=candidate[active], reference=reference[active])
     if n < 2:
         raise ValueError("At least two positive-weight pairs are required.")
-    if not (
-        np.isfinite(candidate[active]).all() and np.isfinite(reference[active]).all()
-    ):
-        raise ValueError("Paired scores must be finite on every positive-weight row.")
     with np.errstate(over="raise", invalid="raise", divide="raise"):
         differences = candidate[active] - reference[active]
         weights = weights / weights.max()

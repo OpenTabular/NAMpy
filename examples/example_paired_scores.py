@@ -3,6 +3,9 @@
 A positive neural-minus-GAMLSS difference favors GAMLSS. The 95% interval
 uses the same independent observations for both fits. Its uncertainty is
 conditional on these two trained models.
+
+GAMLSS fits a constant scale. The neural model can also learn a scale trend
+and reserves a fifth of the training rows for early stopping on log loss.
 """
 
 from tempfile import TemporaryDirectory
@@ -39,7 +42,11 @@ def main():
             ),
             training=GradientTrainingConfig(
                 random_state=7,
-                max_epochs=3,
+                max_epochs=400,
+                lr=0.025,
+                patience=30,
+                val_size=0.2,
+                monitor="val_loss",
                 checkpoint_path=checkpoints,
                 trainer_kwargs={
                     "accelerator": "cpu",
@@ -61,6 +68,14 @@ def main():
     table = comparison.score_differences(reference="GAMLSS", score="crps")
     if table.reason.notna().any():
         raise RuntimeError(table[["candidate", "reason"]].to_string(index=False))
+    fitted = comparison.models["neural_LSS"]
+    if fitted.n_epochs_ == fitted.training.max_epochs:
+        print(f"Neural LSS reached its budget of {fitted.n_epochs_} epochs.")
+    else:
+        print(
+            f"Neural LSS stopped after {fitted.n_epochs_} epochs when inner "
+            f"validation loss had not improved for {fitted.training.patience} epochs."
+        )
     print(
         table[
             [

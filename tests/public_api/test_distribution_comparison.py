@@ -17,6 +17,7 @@ from nampy.distributions import (
     GammaLaw,
     NegativeBinomialLaw,
     NormalLaw,
+    StudentTLaw,
 )
 from nampy.models import DistributionCandidate, compare_distributions
 
@@ -87,6 +88,11 @@ class _Candidate(BaseEstimator):
         if self.behavior == "raise_predict":
             raise RuntimeError("prediction failed deliberately")
         n = len(X) - int(self.behavior == "omit")
+        if self.kind == "heavy_t":
+            return DistributionPrediction(
+                StudentTLaw(),
+                {"df": np.full(n, 0.9), "loc": np.zeros(n), "scale": np.ones(n)},
+            )
         if self.kind == "gamma":
             return DistributionPrediction(
                 GammaLaw(), {"shape": np.full(n, 2.0), "rate": np.ones(n)}
@@ -288,6 +294,34 @@ def test_positive_infinite_log_density_is_ineligible():
     assert result.ranking == ("good",)
     assert result.results[1].status == "evaluation_error"
     assert "NaN/+inf" in result.results[1].failure_reason
+
+
+def test_pair_and_candidate_errors_identify_unavailable_rows():
+    result = compare_distributions(
+        {
+            "good": _Candidate(),
+            "singular": _Candidate(kind="infinite"),
+            "heavy": _Candidate(kind="heavy_t"),
+        },
+        *_inputs(),
+        scores=("log", "crps"),
+        validation_weight=[0, 2, 1],
+    )
+    singular = result.results[1]
+    assert np.isneginf(singular.scores["log"][1:]).all()
+    log = result.score_differences("good", "log").set_index("candidate")
+    assert (
+        "candidate loss is not finite on 2 positive-weight"
+        in log.loc["singular", "reason"]
+    )
+    with pytest.raises(
+        ValueError, match="reference loss is not finite on 2 positive-weight"
+    ):
+        result.score_differences("singular", "log")
+    assert "crps unavailable on 2 observed" in result.results[2].score_errors["crps"]
+    crps = result.score_differences("good", "crps").set_index("candidate")
+    assert "candidate 'heavy'" in crps.loc["heavy", "reason"]
+    assert "crps unavailable on 2 observed" in crps.loc["heavy", "reason"]
 
 
 def test_diagnostic_failure_does_not_change_likelihood_eligibility_or_hide_warnings():

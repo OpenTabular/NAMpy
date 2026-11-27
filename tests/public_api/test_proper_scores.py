@@ -247,14 +247,79 @@ def test_scores_at_interval_endpoints_tails_and_missing_rows_are_read_only():
         assert not values.flags.writeable
 
 
-def test_no_first_moment_policy_is_rowwise_and_only_affects_crps():
-    prediction = DistributionPrediction(
-        StudentTLaw(), {"df": [0.6, 1.0, 1.3], "loc": [0.0] * 3, "scale": [1.0] * 3}
+@pytest.mark.parametrize(
+    "law,params",
+    [
+        (GammaLaw(), {"shape": 0.5, "rate": 1}),
+        (BetaLaw(), {"alpha": 0.5, "beta": 0.5}),
+        (WeibullLaw(), {"shape": 0.5, "scale": 1}),
+    ],
+)
+def test_log_loss_keeps_opposite_signs_at_a_density_pole_and_outside_support(
+    law, params
+):
+    predicted = _prediction(law, params, n=2)
+    assert_array_equal(
+        proper_scores(predicted, [0, -1], scores="log")["log"], [-np.inf, np.inf]
     )
-    scores = proper_scores(prediction, np.zeros(3))
-    assert_array_equal(np.isposinf(scores["crps"]), [True, True, False])
+
+
+def test_undefined_score_counts_only_observed_rows_with_predictions():
+    class UndefinedLog(NormalLaw):
+        def evaluate(self, operation, parameters, **kwargs):
+            return np.where(parameters["loc"] == 0, np.nan, 0.0)
+
+    predicted = DistributionPrediction(
+        UndefinedLog(), {"loc": [0, np.nan, 1, 0, 0], "scale": [1, np.nan, 1, 1, 1]}
+    )
+    with pytest.raises(ValueError, match="log score is NaN on 2 observed"):
+        proper_scores(predicted, [0, 0, 0, 0, np.nan], scores="log")
+
+
+def test_student_tail_convergence_and_unavailable_bounds_are_distinguished():
+    prediction = DistributionPrediction(
+        StudentTLaw(), {"df": [0.6, 0.9, 1.3], "loc": [0.0] * 3, "scale": [1.0] * 3}
+    )
+    with pytest.raises(ArithmeticError, match="crps unavailable on 2 observed.*tail"):
+        _crps(prediction, np.zeros(3))
+    scores = proper_scores(
+        prediction, np.zeros(3), scores=("log", "quantile", "interval")
+    )
     for key in ("log", "quantile", "interval"):
         assert np.isfinite(scores[key]).all()
+    divergent = DistributionPrediction(
+        StudentTLaw(), {"df": [0.25, 0.5], "loc": [0, 0], "scale": [1, 1]}
+    )
+    assert np.isposinf(_crps(divergent, [0, 2])).all()
+
+
+def test_cauchy_integral_is_finite_without_a_first_moment():
+    y = np.array([0.0, 2.0, -2.0])
+    pred = _prediction(StudentTLaw(), {"df": 1, "loc": 0, "scale": 1}, n=len(y))
+    oracle = [_crps_integral(stats.cauchy.cdf, stats.cauchy.sf, t, [0]) for t in y]
+    assert_allclose(
+        oracle, [2 * np.log(2) / np.pi, 1.33863673, 1.33863673], atol=5e-9, rtol=0
+    )
+    assert_allclose(_crps(pred, y), oracle, rtol=2e-13)
+
+
+def test_atom_cauchy_mixture_against_squared_cdf_integrals():
+    rv = stats.cauchy(loc=2, scale=3)
+    y = [0.0, -5.0, 7.0]
+    pred = _prediction(
+        AtomMixtureLaw(StudentTLaw(), (0.0,), ("p",)),
+        {"df": 1, "loc": 2, "scale": 3, "p": 0.43},
+        n=len(y),
+    )
+
+    def cdf(x):
+        return 0.57 * rv.cdf(x) + 0.43 * (x >= 0)
+
+    def sf(x):
+        return 0.57 * rv.sf(x) + 0.43 * (x < 0)
+
+    oracle = [_crps_integral(cdf, sf, t, [0]) for t in y]
+    assert_allclose(_crps(pred, y), oracle, rtol=2e-13)
 
 
 def test_moment_restriction_applies_to_the_predictive_law_after_composition():

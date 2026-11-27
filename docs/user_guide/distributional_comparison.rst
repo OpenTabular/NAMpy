@@ -169,13 +169,21 @@ use response units and allow comparisons between a count law, a continuous law
 and a law with atoms on the same outcome scale. Access the read-only arrays
 through ``row.scores``, or call ``nampy.diagnostics.proper_scores`` directly on a
 ``DistributionPrediction``. In the comparison's optional arrays, zero-weight rows
-are marked NaN. Optional scoring failures appear in ``row.score_errors``.
+are marked NaN. The log loss is positive infinity at a zero probability
+and negative infinity at a density pole. A NaN from evaluation on an
+observed row with valid parameters raises an error naming the score and
+the number of affected rows. Optional scoring failures in a comparison
+appear in ``row.score_errors``.
 
-CRPS uses the finite-first-absolute-moment domain. For example, a Student-t
-forecast with at most one degree of freedom receives infinite CRPS because its
-energy representation is undefined, even when the CDF integral alone would
-converge. The Normal score uses the analytic expression. Numerical scores must
-meet the documented tolerance or report a scoring error.
+CRPS integrates the squared difference between the forecast CDF and the
+observed step function. Student-t tails give infinite CRPS at or below half a
+degree of freedom. Between half and one degree of freedom the integral is
+finite, but the numerical method lacks a tail bound and reports the affected
+row count. At one degree of freedom (Cauchy) the CDF integral has a closed
+form. Normal, Gamma and their fixed-atom mixtures also use analytic scores.
+The fallback checks the accuracy of numerical scores. Supplied count laws
+have a budget of 100,000 CDF steps per row. Exceeding it makes the requested
+CRPS vector unavailable.
 
 By default the table uses a normal interval with the weighted paired standard
 error. For serial observations, use ``method="block"`` with a ``block_length``
@@ -186,7 +194,8 @@ blocks, then renormalizes the selected weights. The interval uses bootstrap
 percentiles. Its reliability depends on the number of independent groups or
 blocks and the chosen block length. Zero-weight rows are removed before
 inference. A missing or infinite loss on a positive-weight row makes a pair
-unavailable. An unusable reference raises an error because every pair needs it.
+unavailable. The reason identifies the affected side and row count. An
+unusable reference raises an error because every pair needs it.
 
 Run ``python examples/example_paired_scores.py`` for a seeded GAMLSS and neural
 LSS comparison that prints the paired CRPS differences.

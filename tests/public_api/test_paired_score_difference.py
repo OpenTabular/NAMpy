@@ -41,6 +41,16 @@ def test_paired_inference_retains_small_differences_among_large_values():
     assert result.lower == pytest.approx(0.1)
 
 
+def test_unavailable_pair_reports_the_count_for_each_side_on_positive_weight_rows():
+    with pytest.raises(
+        ValueError,
+        match=r"candidate loss.*2 positive-weight.*reference loss.*1 positive-weight",
+    ):
+        paired_score_difference(
+            [np.nan, -np.inf, 3, np.inf], [0, np.inf, 2, np.nan], weights=[1, 1, 1, 0]
+        )
+
+
 @pytest.mark.parametrize(
     "options",
     [

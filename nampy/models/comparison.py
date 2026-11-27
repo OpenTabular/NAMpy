@@ -18,7 +18,7 @@ from ..diagnostics.distribution import (
     centile_calibration,
     centile_probabilities,
 )
-from ..diagnostics.paired import paired_score_difference
+from ..diagnostics.paired import _require_finite_losses, paired_score_difference
 from ..diagnostics.scores import _score_options, proper_scores
 from ..distributions.prediction import DistributionPrediction
 
@@ -165,16 +165,22 @@ class DistributionComparison:
         if baseline is None:
             raise ValueError(f"Unknown reference candidate: {reference!r}.")
 
-        def losses(row):
-            if score == "log" and row.status in {"ok", "incompatible_measure"}:
+        def losses(row, side):
+            if score == "log" and row.log_prob is not None:
                 return -row.log_prob
             if score in row.score_errors:
-                raise ValueError(row.score_errors[score])
+                raise ValueError(f"{side} {row.name!r}: {row.score_errors[score]}")
             if score in row.scores:
                 return row.scores[score]
-            raise ValueError(row.failure_reason or row.status)
+            raise ValueError(f"{side} {row.name!r}: {row.failure_reason or row.status}")
 
-        reference_loss = losses(baseline)
+        reference_loss = losses(baseline, "reference")
+        active = (
+            slice(None)
+            if self.validation_weight is None
+            else self.validation_weight > 0
+        )
+        _require_finite_losses(reference=reference_loss[active])
         options = {
             "weights": self.validation_weight,
             "level": level,
@@ -201,7 +207,9 @@ class DistributionComparison:
                 result = (
                     self_difference
                     if row is baseline
-                    else paired_score_difference(losses(row), reference_loss, **options)
+                    else paired_score_difference(
+                        losses(row, "candidate"), reference_loss, **options
+                    )
                 )
                 record.update(asdict(result), reason=None)
             except ValueError as error:
@@ -471,6 +479,24 @@ def compare_distributions(
                         distribution.log_prob(valid_y), dtype=float, copy=True
                     )
                     selected = log_prob[active]
+                    if "log" in requested:
+                        # Preserve the sign at density poles even when the
+                        # original likelihood ranking marks the fit ineligible.
+                        predicted = ~np.isnan(
+                            distribution.parameters[
+                                distribution.spec.parameter_names[0]
+                            ]
+                        )
+                        undefined = np.count_nonzero(
+                            active & predicted & np.isnan(log_prob)
+                        )
+                        if undefined:
+                            score_errors["log"] = (
+                                f"log score is NaN on {undefined} observed row(s)."
+                            )
+                        else:
+                            row_scores["log"] = np.where(active, -log_prob, np.nan)
+                            row_scores["log"].setflags(write=False)
                     n_scored = int(np.sum(~np.isnan(selected) & ~np.isposinf(selected)))
                     n_zero = int(np.isneginf(selected).sum())
                     if n_scored != n_active:
@@ -479,9 +505,6 @@ def compare_distributions(
                         )
                     score = -np.inf if n_zero else float(np.sum(normalized * selected))
                     status = "ok"
-                    if "log" in requested:
-                        row_scores["log"] = np.where(active, -log_prob, np.nan)
-                        row_scores["log"].setflags(write=False)
                     if probabilities is not None:
                         if {"cdf", "quantile"} <= distribution.spec.operations:
                             try:
