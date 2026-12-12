@@ -36,14 +36,15 @@ def _runtime_requirements(path: Path) -> bytes:
 
 
 def implementation_fingerprint(root=ROOT):
-    """Invalidate execution evidence when library or checker semantics change."""
+    """Hash source semantics independently of checkout newline conventions."""
     digest = hashlib.sha256()
     paths = sorted((root / "nampy").rglob("*.py"))
     paths.append(root / "docs/scripts/check_reference_examples.py")
     for path in paths:
         if path.is_file():
             digest.update(path.relative_to(root).as_posix().encode() + b"\0")
-            digest.update(path.read_bytes() + b"\0")
+            source = path.read_bytes().replace(b"\r\n", b"\n").replace(b"\r", b"\n")
+            digest.update(source + b"\0")
     project = root / "pyproject.toml"
     if project.is_file():
         digest.update(b"project.dependencies\0")
