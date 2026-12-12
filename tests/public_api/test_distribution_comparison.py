@@ -17,6 +17,7 @@ from nampy.distributions import (
     GammaLaw,
     NegativeBinomialLaw,
     NormalLaw,
+    StudentTLaw,
 )
 from nampy.models import DistributionCandidate, compare_distributions
 
@@ -87,6 +88,11 @@ class _Candidate(BaseEstimator):
         if self.behavior == "raise_predict":
             raise RuntimeError("prediction failed deliberately")
         n = len(X) - int(self.behavior == "omit")
+        if self.kind == "heavy_t":
+            return DistributionPrediction(
+                StudentTLaw(),
+                {"df": np.full(n, 0.9), "loc": np.zeros(n), "scale": np.ones(n)},
+            )
         if self.kind == "gamma":
             return DistributionPrediction(
                 GammaLaw(), {"shape": np.full(n, 2.0), "rate": np.ones(n)}
@@ -290,6 +296,34 @@ def test_positive_infinite_log_density_is_ineligible():
     assert "NaN/+inf" in result.results[1].failure_reason
 
 
+def test_pair_and_candidate_errors_identify_unavailable_rows():
+    result = compare_distributions(
+        {
+            "good": _Candidate(),
+            "singular": _Candidate(kind="infinite"),
+            "heavy": _Candidate(kind="heavy_t"),
+        },
+        *_inputs(),
+        scores=("log", "crps"),
+        validation_weight=[0, 2, 1],
+    )
+    singular = result.results[1]
+    assert np.isneginf(singular.scores["log"][1:]).all()
+    log = result.score_differences("good", "log").set_index("candidate")
+    assert (
+        "candidate loss is not finite on 2 positive-weight"
+        in log.loc["singular", "reason"]
+    )
+    with pytest.raises(
+        ValueError, match="reference loss is not finite on 2 positive-weight"
+    ):
+        result.score_differences("singular", "log")
+    assert "crps unavailable on 2 observed" in result.results[2].score_errors["crps"]
+    crps = result.score_differences("good", "crps").set_index("candidate")
+    assert "candidate 'heavy'" in crps.loc["heavy", "reason"]
+    assert "crps unavailable on 2 observed" in crps.loc["heavy", "reason"]
+
+
 def test_diagnostic_failure_does_not_change_likelihood_eligibility_or_hide_warnings():
     result = compare_distributions(
         {"diagnostic": _Candidate(kind="bad_calibration")}, *_inputs()
@@ -329,6 +363,81 @@ def test_common_mixed_measure_is_rankable_and_unknown_atoms_are_explicit():
     assert result.results[0].measure == ("mixed", (0.0,))
     assert result.results[2].status == "evaluation_error"
     assert "atom_locations" in result.results[2].failure_reason
+
+
+def test_paired_scores_keep_validation_rows_and_isolate_optional_errors():
+    candidates = {
+        "ref": _Candidate(behavior="missing"),
+        "shifted": _Candidate(2.0),
+        "log_only": _Candidate(kind="log_only"),
+        "failed": _Candidate(behavior="raise_fit"),
+    }
+    weights = np.array([0.0, 2.0, 1.0])
+    plain = compare_distributions(candidates, *_inputs(), validation_weight=weights)
+    result = compare_distributions(
+        candidates,
+        *_inputs(),
+        validation_weight=weights,
+        scores=["log", "quantile", "interval"],
+        tau=0.5,
+    )
+    assert plain.ranking == result.ranking
+    assert list(plain.to_frame()) == list(result.to_frame())
+    weights[:] = 1
+    table = result.score_differences("ref", "quantile").set_index("candidate")
+    assert table.loc["ref", "mean"] == 0
+    assert table.loc["shifted", "mean"] == -1
+    assert table.loc["shifted", "n_rows"] == 2
+    assert "quantile" in table.loc["log_only", "reason"]
+    assert "fit failed" in table.loc["failed", "reason"]
+    assert np.isnan(table.loc["failed", "lower"])
+    assert np.isnan(result.results[0].scores["quantile"][0])
+    assert np.isnan(result.results[1].scores["log"][0])
+    assert np.isfinite(result.results[1].log_prob[0])
+    log = plain.score_differences("ref").set_index("candidate")
+    assert_allclose(log.loc["shifted", "mean"], -(2 * 2 + 4) / 3)
+    with pytest.raises(ValueError, match="not requested"):
+        plain.score_differences("ref", "crps")
+    with pytest.raises(ValueError, match="Unknown reference"):
+        result.score_differences("other", "interval")
+
+
+def test_paired_differences_compare_cdfs_across_reference_measures():
+    candidates = {
+        "continuous": _Candidate(),
+        "other_continuous": _Candidate(2.0),
+        "count": _Candidate(kind="discrete"),
+        "atom": _Candidate(kind="mixed0"),
+    }
+    result = compare_distributions(candidates, *_inputs(), scores=("crps", "interval"))
+    assert result.ranking == ()
+    log = result.score_differences("continuous", "log").set_index("candidate")
+    assert np.isfinite(log.loc["other_continuous", "mean"])
+    assert log.loc[["count", "atom"], "reason"].str.contains("measure").all()
+    for rule in result.requested_scores:
+        table = result.score_differences(
+            "continuous",
+            rule,
+            method="group",
+            groups=["a", "a", "b"],
+            random_state=42,
+            n_resamples=100,
+        ).set_index("candidate")
+        assert table["reason"].isna().all()
+        for row in result.results:
+            expected = row.scores[rule] - result.results[0].scores[rule]
+            assert_allclose(table.loc[row.name, "mean"], np.mean(expected))
+
+
+def test_missing_measure_metadata_does_not_hide_interval_scores():
+    result = compare_distributions(
+        {"ref": _Candidate(), "atom": _Candidate(kind="mixed_unknown")},
+        *_inputs(),
+        scores="interval",
+    )
+    assert result.ranking == ("ref",)
+    table = result.score_differences("ref", "interval")
+    assert np.isfinite(table["mean"]).all()
 
 
 @pytest.mark.parametrize(

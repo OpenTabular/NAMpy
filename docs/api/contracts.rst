@@ -39,6 +39,9 @@ predictions. Explanation functions operate on that shared representation.
    CentileCurves
    centile_calibration
    CentileCalibration
+   proper_scores
+   paired_score_difference
+   PairedScoreDifference
 
 
 Term metadata

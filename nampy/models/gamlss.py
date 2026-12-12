@@ -20,6 +20,7 @@ from ..contracts import AdditivePrediction, AdditiveTermMetadata
 from ..gam.families.gamlss import GamlssFamily
 from ..gam.families.registry import make_distributional_family
 from ..gam.predict.distributional import distributional_standard_errors
+from ..gam.predict.terms import _prediction_term_groups, _prediction_term_keys
 from ._gam import _GAMAdapterBase
 
 
@@ -434,21 +435,22 @@ class GAMLSS(_GAMAdapterBase):
         link = eta
         n_samples, n_parameters = link.shape
         names = tuple(family.parameter_names)
-        compiled = self.gam_.gam_result_.require_compiled_model()
         predictor_index = {f"eta{index + 1}": index for index in range(n_parameters)}
         label_map = {}
         feature_map = {}
-        for term in compiled.compiled_terms:
+        groups = _prediction_term_groups(self.gam_)
+        for group, term_key in zip(groups, _prediction_term_keys(groups), strict=True):
+            term = group["blocks"][0]
             targets = tuple(getattr(term, "predictor_indices", ())) or (
                 int(getattr(term, "predictor_index", 0)),
             )
             for target in targets:
-                label_map[(f"eta{int(target) + 1}", str(term.term_id))] = str(
+                label_map[(f"eta{int(target) + 1}", term_key)] = str(
                     term.label
                 )
                 features = tuple(term.metadata.get("source_variables", term.feature_info.feature_names))
                 by = term.by_variable_info.name
-                feature_map[(f"eta{int(target) + 1}", str(term.term_id))] = tuple(
+                feature_map[(f"eta{int(target) + 1}", term_key)] = tuple(
                     dict.fromkeys((*features, *((by,) if by else ())))
                 )
 

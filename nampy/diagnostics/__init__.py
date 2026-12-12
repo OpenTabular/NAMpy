@@ -3,6 +3,9 @@
 from importlib import import_module
 
 _EXPORT_MODULES = {
+    "proper_scores": ".scores",
+    "PairedScoreDifference": ".paired",
+    "paired_score_difference": ".paired",
     "CentileCalibration": ".distribution",
     "CentileCurves": ".distribution",
     "QuantileResiduals": ".distribution",

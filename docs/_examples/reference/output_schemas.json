@@ -841,6 +841,48 @@
       "(5,)"
     ]
   ],
+  "api/generated/nampy.diagnostics.PairedScoreDifference": [
+    [
+      "result",
+      "nampy.diagnostics.paired.PairedScoreDifference",
+      "scalar record"
+    ],
+    [
+      "result.mean",
+      "builtins.float",
+      "()"
+    ],
+    [
+      "result.standard_error",
+      "builtins.float",
+      "()"
+    ],
+    [
+      "result.lower",
+      "builtins.float",
+      "()"
+    ],
+    [
+      "result.upper",
+      "builtins.float",
+      "()"
+    ],
+    [
+      "result.level",
+      "builtins.float",
+      "()"
+    ],
+    [
+      "result.method",
+      "builtins.str",
+      "()"
+    ],
+    [
+      "result.n_rows",
+      "builtins.int",
+      "()"
+    ]
+  ],
   "api/generated/nampy.diagnostics.center_additive_prediction": [
     [
       "result",
@@ -1022,6 +1064,48 @@
       "result['importance']",
       "float64",
       "(6,)"
+    ]
+  ],
+  "api/generated/nampy.diagnostics.paired_score_difference": [
+    [
+      "result",
+      "nampy.diagnostics.paired.PairedScoreDifference",
+      "scalar record"
+    ],
+    [
+      "result.mean",
+      "builtins.float",
+      "()"
+    ],
+    [
+      "result.standard_error",
+      "builtins.float",
+      "()"
+    ],
+    [
+      "result.lower",
+      "builtins.float",
+      "()"
+    ],
+    [
+      "result.upper",
+      "builtins.float",
+      "()"
+    ],
+    [
+      "result.level",
+      "builtins.float",
+      "()"
+    ],
+    [
+      "result.method",
+      "builtins.str",
+      "()"
+    ],
+    [
+      "result.n_rows",
+      "builtins.int",
+      "()"
     ]
   ],
   "api/generated/nampy.diagnostics.prepare_centiles": [
@@ -1308,6 +1392,23 @@
       "result.bin_edges",
       "numpy.ndarray[float64]",
       "(5,)"
+    ]
+  ],
+  "api/generated/nampy.diagnostics.proper_scores": [
+    [
+      "result",
+      "dict",
+      "2 named fields"
+    ],
+    [
+      "result['log']",
+      "numpy.ndarray[float64]",
+      "(24,)"
+    ],
+    [
+      "result['crps']",
+      "numpy.ndarray[float64]",
+      "(24,)"
     ]
   ],
   "api/generated/nampy.diagnostics.quantile_residuals": [
@@ -22146,12 +22247,12 @@
       "(96,)"
     ],
     [
-      "result['19a9708db6e4']",
+      "result['s(x)']",
       "numpy.ndarray[float64]",
       "(96,)"
     ],
     [
-      "result['21f584024d66']",
+      "result['s(z)']",
       "numpy.ndarray[float64]",
       "(96,)"
     ],
@@ -24633,6 +24734,16 @@
       "scalar object"
     ],
     [
+      "result.results[0].scores",
+      "dict",
+      "0 named fields"
+    ],
+    [
+      "result.results[0].score_errors",
+      "dict",
+      "0 named fields"
+    ],
+    [
       "result.results[1]",
       "nampy.models.comparison.DistributionComparisonRow",
       "scalar record"
@@ -24743,9 +24854,39 @@
       "scalar object"
     ],
     [
+      "result.results[1].scores",
+      "dict",
+      "0 named fields"
+    ],
+    [
+      "result.results[1].score_errors",
+      "dict",
+      "0 named fields"
+    ],
+    [
       "result.response_units",
       "builtins.NoneType",
       "not applicable"
+    ],
+    [
+      "result.validation_weight",
+      "numpy.ndarray[float64]",
+      "(30,)"
+    ],
+    [
+      "result.requested_scores",
+      "tuple",
+      "length 0"
+    ],
+    [
+      "result.tau",
+      "builtins.float",
+      "()"
+    ],
+    [
+      "result.alpha",
+      "builtins.float",
+      "()"
     ]
   ]
 }

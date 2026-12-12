@@ -120,7 +120,7 @@ def test_epub_does_not_package_folded_guide_sources(tmp_path):
         "extensions = ['howto_groups', 'sphinx_design', 'nbsphinx']\n"
         "nbsphinx_execute = 'never'\n"
         "exclude_patterns = ['user_guide/calibration.rst']\n"
-        "epub_exclude_files = ['notebooks/demo.ipynb']\n"
+        f"epub_exclude_files = [{str(Path('notebooks') / 'demo.ipynb')!r}]\n"
         "master_doc = 'index'\n"
     )
     output = tmp_path / "epub"

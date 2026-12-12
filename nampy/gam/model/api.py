@@ -69,7 +69,7 @@ from ..predict import (
     prediction_guaranteed_skip_contract,
 )
 from ..predict.predictions import _coerce_prediction_term_filter
-from ..predict.terms import _prediction_term_groups
+from ..predict.terms import _prediction_term_groups, _prediction_term_keys
 from ..results.snapshots import build_snapshot
 from ..specs.modeling import make_predictor_specs, prepare_formula_inputs
 from .persistence import gam_pickle_state, restore_gam_pickle_state
@@ -955,9 +955,10 @@ class GAM:
             len(_predictor_full_indices(self)) > 1
             or getattr(self.family, "family_class", "") == "general"
         )
-        for index, group in enumerate(groups):
+        for index, (group, term_key) in enumerate(
+            zip(groups, _prediction_term_keys(groups), strict=True)
+        ):
             term = group["blocks"][0]
-            term_key = str(getattr(term, "term_id", "") or group["label"])
             if is_multi_predictor:
                 targets = tuple(getattr(term, "predictor_indices", ())) or (
                     int(getattr(term, "predictor_index", 0)),

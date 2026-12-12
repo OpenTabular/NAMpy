@@ -215,9 +215,9 @@ def test_predict_terms_matches_prediction_terms_response_intercept_and_offset():
         atol=1e-12,
         rtol=1e-12,
     )
-    for j, term in enumerate(_term_blocks_seq(gam)):
+    for j, _term in enumerate(_term_blocks_seq(gam)):
         np.testing.assert_allclose(
-            values[term.term_id],
+            values["s(x)"],
             terms[:, j],
             atol=1e-12,
             rtol=1e-12,
@@ -462,10 +462,10 @@ def test_predict_terms_handles_factor_smooth_terms():
     expected = _run_mgcv_snapshot(data, formula, "gaussian", "fixed")
     expected_terms = np.asarray(expected["predictions"]["terms"], dtype=np.float64)
 
-    for j, term in enumerate(_term_blocks_seq(gam)):
-        assert term.term_id in values
+    for j, _term in enumerate(_term_blocks_seq(gam)):
+        assert "s(x, f)" in values
         np.testing.assert_allclose(
-            values[term.term_id],
+            values["s(x, f)"],
             expected_terms[:, j],
             atol=1e-8,
             rtol=1e-8,
