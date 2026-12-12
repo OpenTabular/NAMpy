@@ -168,7 +168,9 @@ def main():
         if not path.exists():
             errors.append(f"{page}: missing standalone source")
             continue
-        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        # Match the source actually executed by check_reference_examples,
+        # including Python's universal-newline handling on Windows.
+        digest = hashlib.sha256(path.read_text().encode()).hexdigest()
         record = verification.get(page, {})
         if (
             record.get("status") != "passed"

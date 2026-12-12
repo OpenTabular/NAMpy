@@ -2,6 +2,13 @@
 
 ## 0.3.0 (unreleased)
 
+- Resolve fixed-smoothing Cox precision-loss exits using exact Newton corrections
+  while retaining convergence, finite-curvature and iteration-limit checks.
+- Return stable formula labels from `GAM.predict_terms`, with deterministic
+  suffixes for duplicate or reserved keys, and preserve adapter term metadata.
+- Make reference-example implementation and source checks independent of
+  checkout line endings.
+
 - Add row-wise proper scores for predictive distributions and paired held-out
   score differences with independent-row, moving-block or group intervals.
 

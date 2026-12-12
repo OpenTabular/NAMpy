@@ -35,6 +35,14 @@ def test_duplicate_and_reserved_term_keys_do_not_overwrite():
     assert _prediction_term_keys(groups) == ["s(x)", "s(x)[3]", "s(x)[2]", "output[2]", "output[3]"]
 
 
+def test_distinct_smooths_with_the_same_label_retain_both_contributions():
+    data = _data()
+    model = GAM(formula="y ~ s(x, bs='cr', k=6) + s(x, bs='ps', k=7)").fit(data=data)
+    terms = model.predict_terms(data)
+    assert set(terms) == {"output", "intercept", "s(x)", "s(x)[2]"}
+    assert_allclose(terms["output"], terms["intercept"] + terms["s(x)"] + terms["s(x)[2]"])
+
+
 def test_reserved_feature_and_factor_keep_adapter_decomposition():
     data = _data().rename(columns={"z": "output"})
     data["f"] = np.resize(["a", "b", "c"], len(data))

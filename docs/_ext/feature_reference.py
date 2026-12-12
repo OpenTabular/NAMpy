@@ -670,7 +670,7 @@ METHOD_OUTPUTS = {
     ),
     "predict_terms": (
         "Extract named term predictions from the fitted model.",
-        "A dictionary with output (full link predictor), named term arrays and intercept/offset entries; non-Gaussian families also include response. Multi-predictor term keys include eta indices. Contributions add on the link scale.",
+        "A dictionary with output (full link predictor), named term arrays and intercept/offset entries; non-Gaussian families also include response. Term keys use stable formula labels such as s(x). Duplicate labels and labels colliding with output, response, intercept or offset receive deterministic [2], [3], ... suffixes. Multi-predictor term keys include eta indices. Contributions add on the link scale.",
     ),
     "lpmatrix": (
         "Build a design matrix in the fitted coefficient coordinates for new observations.",

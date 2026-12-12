@@ -978,7 +978,7 @@
     ],
     [
       "result.n_used",
-      "numpy.ndarray[int64]",
+      "numpy.ndarray[int32]",
       "(3,)"
     ]
   ],
@@ -3123,7 +3123,7 @@
     ],
     [
       "result.compiled_model.coef_reduced_to_full_idx",
-      "numpy.ndarray[int64]",
+      "numpy.ndarray[int32]",
       "(11,)"
     ],
     [
@@ -3133,7 +3133,7 @@
     ],
     [
       "result.compiled_model.predictor_full_indices[0]",
-      "numpy.ndarray[int64]",
+      "numpy.ndarray[int32]",
       "(12,)"
     ],
     [
@@ -4608,7 +4608,7 @@
     ],
     [
       "result['prediction']",
-      "numpy.ndarray[int64]",
+      "numpy.ndarray[int32]",
       "(64,)"
     ],
     [
@@ -4859,7 +4859,7 @@
     ],
     [
       "result['prediction']",
-      "numpy.ndarray[int64]",
+      "numpy.ndarray[int32]",
       "(64,)"
     ],
     [
@@ -5110,7 +5110,7 @@
     ],
     [
       "result['prediction']",
-      "numpy.ndarray[int64]",
+      "numpy.ndarray[int32]",
       "(64,)"
     ],
     [
@@ -5361,7 +5361,7 @@
     ],
     [
       "result['prediction']",
-      "numpy.ndarray[int64]",
+      "numpy.ndarray[int32]",
       "(64,)"
     ],
     [
@@ -5717,7 +5717,7 @@
     ],
     [
       "result['residuals'].subject_id",
-      "numpy.ndarray[int64]",
+      "numpy.ndarray[int32]",
       "(30,)"
     ],
     [
@@ -6222,7 +6222,7 @@
     ],
     [
       "result['weibull']['residuals'].subject_id",
-      "numpy.ndarray[int64]",
+      "numpy.ndarray[int32]",
       "(30,)"
     ],
     [
@@ -6342,7 +6342,7 @@
     ],
     [
       "result['lognormal']['residuals'].subject_id",
-      "numpy.ndarray[int64]",
+      "numpy.ndarray[int32]",
       "(30,)"
     ],
     [
@@ -6409,7 +6409,7 @@
     ],
     [
       "result['prediction']",
-      "numpy.ndarray[int64]",
+      "numpy.ndarray[int32]",
       "(64,)"
     ],
     [
@@ -6765,7 +6765,7 @@
     ],
     [
       "result['residuals'].subject_id",
-      "numpy.ndarray[int64]",
+      "numpy.ndarray[int32]",
       "(30,)"
     ],
     [
@@ -7270,7 +7270,7 @@
     ],
     [
       "result['weibull']['residuals'].subject_id",
-      "numpy.ndarray[int64]",
+      "numpy.ndarray[int32]",
       "(30,)"
     ],
     [
@@ -7390,7 +7390,7 @@
     ],
     [
       "result['lognormal']['residuals'].subject_id",
-      "numpy.ndarray[int64]",
+      "numpy.ndarray[int32]",
       "(30,)"
     ],
     [
@@ -7457,7 +7457,7 @@
     ],
     [
       "result['prediction']",
-      "numpy.ndarray[int64]",
+      "numpy.ndarray[int32]",
       "(64,)"
     ],
     [
@@ -7738,7 +7738,7 @@
     ],
     [
       "result['prediction']",
-      "numpy.ndarray[int64]",
+      "numpy.ndarray[int32]",
       "(64,)"
     ],
     [
@@ -7989,7 +7989,7 @@
     ],
     [
       "result['prediction']",
-      "numpy.ndarray[int64]",
+      "numpy.ndarray[int32]",
       "(64,)"
     ],
     [
@@ -8240,7 +8240,7 @@
     ],
     [
       "result['prediction']",
-      "numpy.ndarray[int64]",
+      "numpy.ndarray[int32]",
       "(64,)"
     ],
     [
@@ -8521,7 +8521,7 @@
     ],
     [
       "result['prediction']",
-      "numpy.ndarray[int64]",
+      "numpy.ndarray[int32]",
       "(64,)"
     ],
     [
@@ -8869,7 +8869,7 @@
     ],
     [
       "result['prediction']",
-      "numpy.ndarray[int64]",
+      "numpy.ndarray[int32]",
       "(64,)"
     ],
     [
@@ -9120,7 +9120,7 @@
     ],
     [
       "result['prediction']",
-      "numpy.ndarray[int64]",
+      "numpy.ndarray[int32]",
       "(64,)"
     ],
     [
@@ -9371,7 +9371,7 @@
     ],
     [
       "result['prediction']",
-      "numpy.ndarray[int64]",
+      "numpy.ndarray[int32]",
       "(64,)"
     ],
     [
@@ -9652,7 +9652,7 @@
     ],
     [
       "result['prediction']",
-      "numpy.ndarray[int64]",
+      "numpy.ndarray[int32]",
       "(64,)"
     ],
     [
@@ -10010,7 +10010,7 @@
     ],
     [
       "result['prediction']",
-      "numpy.ndarray[int64]",
+      "numpy.ndarray[int32]",
       "(64,)"
     ],
     [
@@ -10261,7 +10261,7 @@
     ],
     [
       "result['prediction']",
-      "numpy.ndarray[int64]",
+      "numpy.ndarray[int32]",
       "(64,)"
     ],
     [
@@ -13014,7 +13014,7 @@
   "neural_reference/methods/save_model": [
     [
       "result",
-      "pathlib.PosixPath",
+      "pathlib.WindowsPath",
       "scalar object"
     ]
   ],
@@ -14923,7 +14923,7 @@
     ],
     [
       "result['prediction']",
-      "numpy.ndarray[int64]",
+      "numpy.ndarray[int32]",
       "(96,)"
     ],
     [
@@ -15378,12 +15378,12 @@
     ],
     [
       "result['components'].subject_index",
-      "numpy.ndarray[int64]",
+      "numpy.ndarray[int32]",
       "(60,)"
     ],
     [
       "result['components'].interval",
-      "numpy.ndarray[int64]",
+      "numpy.ndarray[int32]",
       "(60,)"
     ],
     [
@@ -15423,7 +15423,7 @@
     ],
     [
       "result['residuals'].subject_id",
-      "numpy.ndarray[int64]",
+      "numpy.ndarray[int32]",
       "(30,)"
     ],
     [
@@ -16198,7 +16198,7 @@
     ],
     [
       "result['weibull']['residuals'].subject_id",
-      "numpy.ndarray[int64]",
+      "numpy.ndarray[int32]",
       "(30,)"
     ],
     [
@@ -16643,7 +16643,7 @@
     ],
     [
       "result['lognormal']['residuals'].subject_id",
-      "numpy.ndarray[int64]",
+      "numpy.ndarray[int32]",
       "(30,)"
     ],
     [
@@ -17085,7 +17085,7 @@
     ],
     [
       "result['terms'][0].coefficient_indices",
-      "numpy.ndarray[int64]",
+      "numpy.ndarray[int32]",
       "(5,)"
     ],
     [
@@ -17152,7 +17152,7 @@
     ],
     [
       "result['terms'][0].coefficient_indices",
-      "numpy.ndarray[int64]",
+      "numpy.ndarray[int32]",
       "(5,)"
     ],
     [
@@ -17219,7 +17219,7 @@
     ],
     [
       "result['terms'][0].coefficient_indices",
-      "numpy.ndarray[int64]",
+      "numpy.ndarray[int32]",
       "(5,)"
     ],
     [
@@ -17394,7 +17394,7 @@
     ],
     [
       "result['terms'][0].coefficient_indices",
-      "numpy.ndarray[int64]",
+      "numpy.ndarray[int32]",
       "(5,)"
     ],
     [
@@ -17744,7 +17744,7 @@
     ],
     [
       "result['expanded']['ped_id']",
-      "int64",
+      "int32",
       "(215,)"
     ],
     [
@@ -17826,7 +17826,7 @@
     ],
     [
       "result['expanded']['ped_id']",
-      "int64",
+      "int32",
       "(215,)"
     ],
     [
@@ -22247,12 +22247,12 @@
       "(96,)"
     ],
     [
-      "result['19a9708db6e4']",
+      "result['s(x)']",
       "numpy.ndarray[float64]",
       "(96,)"
     ],
     [
-      "result['21f584024d66']",
+      "result['s(z)']",
       "numpy.ndarray[float64]",
       "(96,)"
     ],
@@ -22439,7 +22439,7 @@
   "statistical_reference/methods/save_model": [
     [
       "result",
-      "pathlib.PosixPath",
+      "pathlib.WindowsPath",
       "scalar object"
     ]
   ],
@@ -24734,6 +24734,16 @@
       "scalar object"
     ],
     [
+      "result.results[0].scores",
+      "dict",
+      "0 named fields"
+    ],
+    [
+      "result.results[0].score_errors",
+      "dict",
+      "0 named fields"
+    ],
+    [
       "result.results[1]",
       "nampy.models.comparison.DistributionComparisonRow",
       "scalar record"
@@ -24844,9 +24854,39 @@
       "scalar object"
     ],
     [
+      "result.results[1].scores",
+      "dict",
+      "0 named fields"
+    ],
+    [
+      "result.results[1].score_errors",
+      "dict",
+      "0 named fields"
+    ],
+    [
       "result.response_units",
       "builtins.NoneType",
       "not applicable"
+    ],
+    [
+      "result.validation_weight",
+      "numpy.ndarray[float64]",
+      "(30,)"
+    ],
+    [
+      "result.requested_scores",
+      "tuple",
+      "length 0"
+    ],
+    [
+      "result.tau",
+      "builtins.float",
+      "()"
+    ],
+    [
+      "result.alpha",
+      "builtins.float",
+      "()"
     ]
   ]
 }
