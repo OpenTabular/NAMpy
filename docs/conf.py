@@ -204,8 +204,8 @@ latex_documents = [
 man_pages = [(master_doc, "nampy", "NAMpy Documentation", [author], 1)]
 
 # Include rendered pages and figures, but omit raw sources and figure metadata.
-epub_exclude_files = ["_static/features/results.json"] + [
-    path.relative_to(Path(__file__).parent).as_posix()
+epub_exclude_files = [str(Path("_static/features/results.json"))] + [
+    str(path.relative_to(Path(__file__).parent))
     for folder in ("notebooks", "development/notebooks")
     for path in (Path(__file__).parent / folder).glob("*.ipynb")
 ]

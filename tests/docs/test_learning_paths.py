@@ -35,7 +35,7 @@ def _toctree_targets():
                 parent = path.parent.relative_to(DOCS).as_posix()
                 base = "" if parent == "." else parent
                 resolved = posixpath.normpath(posixpath.join(base, target))
-                found.append((str(path.relative_to(DOCS)), resolved))
+                found.append((path.relative_to(DOCS).as_posix(), resolved))
     return found
 
 

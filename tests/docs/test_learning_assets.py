@@ -64,7 +64,7 @@ def test_detailed_figures_contain_claimed_panels_from_current_examples():
     assert manifest["centering"] == "empirical training rows"
     for name, expected in manifest["source_sha256"].items():
         assert (
-            hashlib.sha256((ROOT / "examples" / name).read_bytes()).hexdigest()
+            hashlib.sha256((ROOT / "examples" / name).read_text(encoding="utf-8").encode()).hexdigest()
             == expected
         )
 

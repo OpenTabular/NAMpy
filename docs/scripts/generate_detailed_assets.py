@@ -255,7 +255,7 @@ def main():
             "levels": levels.tolist(),
         },
         "source_sha256": {
-            name: hashlib.sha256((ROOT / "examples" / name).read_bytes()).hexdigest()
+            name: hashlib.sha256((ROOT / "examples" / name).read_text(encoding="utf-8").encode()).hexdigest()
             for name in ["example_ensemble.py", "example_qnam.py"]
         },
         "centering": "empirical training rows",
