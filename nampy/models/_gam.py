@@ -8,6 +8,7 @@ from sklearn.base import BaseEstimator
 from .._data import feature_frame
 from ..contracts import AdditivePrediction, AdditiveTermMetadata, FeatureSchema
 from ..gam import GAM
+from ..gam.predict.terms import _prediction_term_groups, _prediction_term_keys
 from ..persistence import load_estimator, save_estimator
 
 _GAM_CONSTRUCTOR_PARAMS = (
@@ -318,16 +319,17 @@ class _GAMAdapterBase(BaseEstimator):
         return table.loc[table["term_type"] == "interaction"].reset_index(drop=True)
 
     def _term_label_map(self) -> dict[str, str]:
-        """Map opaque term ids to human-readable term labels when unique."""
+        """Map internal blocks to stable public prediction-group keys."""
         gam_result = getattr(self.gam_, "gam_result_", None)
         compiled_model = None if gam_result is None else gam_result.compiled_model
         if compiled_model is None:
             return {}
-        ids = [term.term_id for term in compiled_model.compiled_terms]
-        labels = [term.label for term in compiled_model.compiled_terms]
-        if len(set(labels)) != len(labels):
-            return {}
-        return dict(zip(ids, labels, strict=True))
+        groups = _prediction_term_groups(self.gam_)
+        return {
+            str(term.term_id): key
+            for group, key in zip(groups, _prediction_term_keys(groups), strict=True)
+            for term in group["blocks"]
+        }
 
     def standard_errors(
         self,

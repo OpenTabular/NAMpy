@@ -94,6 +94,26 @@ def _prediction_term_groups(model):
     ]
 
 
+def _prediction_term_keys(groups):
+    """Stable dictionary keys, preserving duplicate labels and reserved outputs."""
+    labels = [str(group["label"]) for group in groups]
+    reserved = {"output", "response", "intercept", "offset"}
+    occupied = reserved | set(labels)
+    used = set(reserved)
+    keys = []
+    for label in labels:
+        key = label
+        if key in used:
+            suffix = 2
+            while f"{label}[{suffix}]" in occupied:
+                suffix += 1
+            key = f"{label}[{suffix}]"
+        used.add(key)
+        occupied.add(key)
+        keys.append(key)
+    return keys
+
+
 def _term_filter_key(value):
     """Canonicalize inconsequential deparse spacing in mgcv term filters."""
     normalized = str(normalize_mgcv_term_label(value))
